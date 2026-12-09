@@ -1,0 +1,31 @@
+{
+  "run_id": "branchmix_phase__ltage__bps1__lps1__w4__rob192",
+  "suite": "main",
+  "status": "ok",
+  "returncode": 0,
+  "elapsed_s": 48.87,
+  "cmd": [
+    "/home/nahtaiv3l/opt/gem5/build/ALL/gem5.opt",
+    "-d",
+    "/home/nahtaiv3l/rpi/acs/ECSE-4320-final-project/data/tmp/main/branchmix_phase__ltage__bps1__lps1__w4__rob192",
+    "/home/nahtaiv3l/rpi/acs/ECSE-4320-final-project/configs/bp_se.py",
+    "--predictor=ltage",
+    "--binary=/home/nahtaiv3l/rpi/acs/ECSE-4320-final-project/benchmarks/branchmix",
+    "--options=phase 100000",
+    "--bp-scale=1",
+    "--loop-scale=1",
+    "--width=4",
+    "--rob=192"
+  ],
+  "spec": {
+    "workload": "branchmix_phase",
+    "binary": "benchmarks/branchmix",
+    "options": "phase 100000",
+    "predictor": "ltage",
+    "bp_scale": 1.0,
+    "loop_scale": 1.0,
+    "width": 4,
+    "rob": 192,
+    "family": "branchmix"
+  }
+}

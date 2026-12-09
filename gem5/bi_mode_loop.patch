@@ -1,0 +1,293 @@
+diff --git a/src/cpu/pred/BranchPredictor.py b/src/cpu/pred/BranchPredictor.py
+index 4ab54459fb..dfe107f006 100644
+--- a/src/cpu/pred/BranchPredictor.py
++++ b/src/cpu/pred/BranchPredictor.py
+@@ -350,6 +350,15 @@ class BiModeBP(ConditionalPredictor):
+     choicePredictorSize = Param.Unsigned(8192, "Size of choice predictor")
+     choiceCtrBits = Param.Unsigned(2, "Bits of choice counters")
+ 
++    # Optional per-PC loop-exit predictor.  Zero entries reproduces the stock
++    # BiMode predictor exactly.
++    loopExitEntries = Param.Unsigned(
++        0, "Number of direct-mapped loop-exit predictor entries (0=disabled)"
++    )
++    loopExitConfBits = Param.Unsigned(
++        2, "Confidence counter width in the loop-exit predictor"
++    )
++
+ 
+ class TAGEBase(SimObject):
+     type = "TAGEBase"
+diff --git a/src/cpu/pred/bi_mode.cc b/src/cpu/pred/bi_mode.cc
+index be815dd9d8..d188ffcc52 100644
+--- a/src/cpu/pred/bi_mode.cc
++++ b/src/cpu/pred/bi_mode.cc
+@@ -63,12 +63,22 @@ BiModeBP::BiModeBP(const BiModeBPParams &params)
+       globalCtrBits(params.globalCtrBits),
+       choiceCounters(choicePredictorSize, SatCounter8(choiceCtrBits)),
+       takenCounters(globalPredictorSize, SatCounter8(globalCtrBits)),
+-      notTakenCounters(globalPredictorSize, SatCounter8(globalCtrBits))
++      notTakenCounters(globalPredictorSize, SatCounter8(globalCtrBits)),
++      loopExitEntries(params.loopExitEntries),
++      loopExitMask(loopExitEntries ? loopExitEntries - 1 : 0),
++      loopExitConfThreshold((1U << params.loopExitConfBits) - 1),
++      loopExitEnabled(loopExitEntries > 0),
++      loopExitTable(loopExitEntries),
++      stats(this)
+ {
+     if (!isPowerOf2(choicePredictorSize))
+         fatal("Invalid choice predictor size.\n");
+     if (!isPowerOf2(globalPredictorSize))
+         fatal("Invalid global history predictor size.\n");
++    if (loopExitEntries && !isPowerOf2(loopExitEntries))
++        fatal("loopExitEntries must be a power of two.\n");
++    if (params.loopExitConfBits < 1 || params.loopExitConfBits > 8)
++        fatal("loopExitConfBits must be in [1, 8].\n");
+ 
+     historyRegisterMask = mask(globalHistoryBits);
+     choiceHistoryMask = choicePredictorSize - 1;
+@@ -93,6 +103,9 @@ BiModeBP::uncondBranch(ThreadID tid, Addr pc, void * &bp_history)
+     history->takenPred = true;
+     history->notTakenPred = true;
+     history->finalPred = true;
++    history->loopExitIndex = -1;
++    history->loopExitFetchIter = 0;
++    history->loopExitPredictExit = false;
+     bp_history = static_cast<void*>(history);
+ }
+ 
+@@ -113,6 +126,7 @@ void
+ BiModeBP::squash(ThreadID tid, void * &bp_history)
+ {
+     BPHistory *history = static_cast<BPHistory*>(bp_history);
++    loopExitSquash(history);
+     globalHistoryReg[tid] = history->globalHistoryReg;
+ 
+     delete history;
+@@ -161,9 +175,122 @@ BiModeBP::lookup(ThreadID tid, Addr branchAddr, void *&bp_history)
+     }
+ 
+     history->finalPred = finalPrediction;
++    history->loopExitIndex = -1;
++    history->loopExitFetchIter = 0;
++    history->loopExitPredictExit = false;
++
++    bool predTaken = finalPrediction;
++    if (loopExitEnabled) {
++        predTaken = loopExitLookup(branchAddr, finalPrediction, history);
++    }
++
+     bp_history = static_cast<void*>(history);
+ 
+-    return predictWithDefaultLatency(finalPrediction);
++    return predictWithDefaultLatency(predTaken);
++}
++
++bool
++BiModeBP::loopExitLookup(Addr pc, bool basePred, BPHistory *history)
++{
++    unsigned idx = (pc >> instShiftAmt) & loopExitMask;
++    LoopExitEntry &entry = loopExitTable[idx];
++
++    history->loopExitIndex = idx;
++    history->loopExitFetchIter = entry.specIter;
++
++    if (!(entry.valid && entry.tag == pc)) {
++        entry.tag = pc;
++        entry.valid = true;
++        entry.specIter = 0;
++        entry.committedTaken = 0;
++        entry.lastTaken = 0;
++        entry.phase = 0;
++        entry.confidence = 0;
++        history->loopExitFetchIter = 0;
++    }
++
++    const uint32_t iter = entry.specIter;
++    history->loopExitFetchIter = iter;
++    entry.specIter = iter + 1;
++
++    // An entry is usable once its exit position has been confirmed.  The
++    // learned period is lastTaken + 1 (taken backedges plus the exit).
++    bool predictExit = false;
++    if (entry.confidence >= loopExitConfThreshold && entry.lastTaken > 0) {
++        const uint32_t period = entry.lastTaken + 1;
++        predictExit = (iter % period) == entry.phase;
++    }
++
++    history->loopExitPredictExit = predictExit;
++    return predictExit ? false : basePred;
++}
++
++void
++BiModeBP::loopExitSquash(BPHistory *history)
++{
++    if (!loopExitEnabled || history->loopExitIndex < 0) {
++        return;
++    }
++
++    LoopExitEntry &entry = loopExitTable[history->loopExitIndex];
++    // All squashed instances of a PC form a fetch-order suffix, so taking
++    // the minimum fetch counter rolls the entry back to the pre-squash point.
++    if (history->loopExitFetchIter < entry.specIter) {
++        entry.specIter = history->loopExitFetchIter;
++    }
++}
++
++void
++BiModeBP::loopExitUpdate(Addr pc, bool taken, BPHistory *history)
++{
++    if (!loopExitEnabled || history->loopExitIndex < 0) {
++        return;
++    }
++
++    LoopExitEntry &entry = loopExitTable[history->loopExitIndex];
++    if (entry.tag != pc) {
++        return;
++    }
++
++    if (history->loopExitPredictExit) {
++        stats.loopExitPredicted++;
++        if (taken) {
++            stats.loopExitWrong++;
++        } else {
++            stats.loopExitCorrect++;
++        }
++    }
++
++    if (taken) {
++        if (entry.committedTaken != 0xffff) {
++            entry.committedTaken++;
++        }
++        return;
++    }
++
++    // A committed not-taken outcome ends a loop invocation.
++    const uint16_t observed = entry.committedTaken;
++    if (entry.confidence > 0 && entry.lastTaken == observed) {
++        if (entry.confidence < loopExitConfThreshold) {
++            entry.confidence++;
++        }
++    } else {
++        entry.lastTaken = observed;
++        if (observed > 0) {
++            entry.phase = history->loopExitFetchIter % (observed + 1);
++        }
++        entry.confidence = 1;
++    }
++    entry.committedTaken = 0;
++}
++
++BiModeBP::BiModeBPStats::BiModeBPStats(statistics::Group *parent)
++    : statistics::Group(parent),
++      ADD_STAT(loopExitPredicted, "Times the loop-exit predictor overrode "
++               "BiMode with a not-taken prediction"),
++      ADD_STAT(loopExitCorrect, "Correct loop-exit overrides"),
++      ADD_STAT(loopExitWrong, "Incorrect loop-exit overrides")
++{
+ }
+ 
+ 
+@@ -182,12 +309,17 @@ BiModeBP::update(ThreadID tid, Addr branchAddr, bool taken,void * &bp_history,
+     BPHistory *history = static_cast<BPHistory*>(bp_history);
+ 
+     // We do not update the counters speculatively on a squash.
+-    // We just restore the global history register.
++    // We just restore the global history register and loop-exit state.
+     if (squashed) {
++        loopExitSquash(history);
+         globalHistoryReg[tid] = (history->globalHistoryReg << 1) | taken;
+         return;
+     }
+ 
++    if (loopExitEnabled) {
++        loopExitUpdate(branchAddr, taken, history);
++    }
++
+     unsigned choiceHistoryIdx = ((branchAddr >> instShiftAmt)
+                                 & choiceHistoryMask);
+     unsigned globalHistoryIdx = (((branchAddr >> instShiftAmt)
+diff --git a/src/cpu/pred/bi_mode.hh b/src/cpu/pred/bi_mode.hh
+index 6ce54a86bd..80112dacb4 100644
+--- a/src/cpu/pred/bi_mode.hh
++++ b/src/cpu/pred/bi_mode.hh
+@@ -45,7 +45,10 @@
+ #ifndef __CPU_PRED_BI_MODE_PRED_HH__
+ #define __CPU_PRED_BI_MODE_PRED_HH__
+ 
++#include <vector>
++
+ #include "base/sat_counter.hh"
++#include "base/statistics.hh"
+ #include "cpu/pred/branch_type.hh"
+ #include "cpu/pred/conditional.hh"
+ #include "params/BiModeBP.hh"
+@@ -87,6 +90,24 @@ class BiModeBP : public ConditionalPredictor
+     void updateGlobalHistReg(ThreadID tid, bool taken);
+     void uncondBranch(ThreadID tid, Addr pc, void * &bp_history);
+ 
++    /**
++     * One direct-mapped loop-exit predictor entry.  ``specIter`` counts
++     * fetched instances of this branch (and is rolled back on squash),
++     * ``committedTaken`` counts taken outcomes committed since the last
++     * observed exit, and ``lastTaken``/``phase`` describe the learned exit
++     * position within a loop invocation.
++     */
++    struct LoopExitEntry
++    {
++        Addr tag = 0;
++        uint32_t specIter = 0;
++        uint16_t committedTaken = 0;
++        uint16_t lastTaken = 0;
++        uint32_t phase = 0;
++        uint8_t confidence = 0;
++        bool valid = false;
++    };
++
+     struct BPHistory
+     {
+         unsigned globalHistoryReg;
+@@ -102,12 +123,28 @@ class BiModeBP : public ConditionalPredictor
+         // true: predict taken
+         // false: predict not-taken
+         bool notTakenPred;
+-        // the final taken/not-taken prediction
++        // the base BiMode prediction (before the loop-exit override)
+         // true: predict taken
+         // false: predict not-taken
+         bool finalPred;
++        // loop-exit predictor state
++        int loopExitIndex;
++        uint32_t loopExitFetchIter;
++        bool loopExitPredictExit;
+     };
+ 
++    bool loopExitLookup(Addr pc, bool basePred, BPHistory *history);
++    void loopExitUpdate(Addr pc, bool taken, BPHistory *history);
++    void loopExitSquash(BPHistory *history);
++
++    struct BiModeBPStats : public statistics::Group
++    {
++        BiModeBPStats(statistics::Group *parent);
++        statistics::Scalar loopExitPredicted;
++        statistics::Scalar loopExitCorrect;
++        statistics::Scalar loopExitWrong;
++    } stats;
++
+     std::vector<unsigned> globalHistoryReg;
+     unsigned globalHistoryBits;
+     unsigned historyRegisterMask;
+@@ -129,6 +166,13 @@ class BiModeBP : public ConditionalPredictor
+     unsigned choiceThreshold;
+     unsigned takenThreshold;
+     unsigned notTakenThreshold;
++
++    // Optional loop-exit predictor
++    unsigned loopExitEntries;
++    unsigned loopExitMask;
++    unsigned loopExitConfThreshold;
++    bool loopExitEnabled;
++    std::vector<LoopExitEntry> loopExitTable;
+ };
+ 
+ } // namespace branch_prediction

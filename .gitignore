@@ -1,0 +1,15 @@
+# gem5 run scratch dirs
+m5out/
+data/tmp/
+
+# build artifacts
+__pycache__/
+*.o
+benchmarks/branchmix
+benchmarks/loopmix
+benchmarks/ptrchase
+benchmarks/coremark_bin
+
+# misc
+*.log
+ECSE4320_6320_TrackB_Projects.pdf

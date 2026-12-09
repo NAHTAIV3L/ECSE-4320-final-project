@@ -1,0 +1,31 @@
+{
+  "run_id": "coremark__tage__bps2__lps1__w4__rob192",
+  "suite": "size",
+  "status": "ok",
+  "returncode": 0,
+  "elapsed_s": 17.99,
+  "cmd": [
+    "/home/nahtaiv3l/opt/gem5/build/ALL/gem5.opt",
+    "-d",
+    "/home/nahtaiv3l/rpi/acs/ECSE-4320-final-project/data/tmp/size/coremark__tage__bps2__lps1__w4__rob192",
+    "/home/nahtaiv3l/rpi/acs/ECSE-4320-final-project/configs/bp_se.py",
+    "--predictor=tage",
+    "--binary=/home/nahtaiv3l/rpi/acs/ECSE-4320-final-project/benchmarks/coremark_bin",
+    "--options=0 0 0x66 10",
+    "--bp-scale=2",
+    "--loop-scale=1",
+    "--width=4",
+    "--rob=192"
+  ],
+  "spec": {
+    "workload": "coremark",
+    "binary": "benchmarks/coremark_bin",
+    "options": "0 0 0x66 10",
+    "predictor": "tage",
+    "bp_scale": 2.0,
+    "loop_scale": 1.0,
+    "width": 4,
+    "rob": 192,
+    "family": "real"
+  }
+}

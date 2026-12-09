@@ -1,0 +1,31 @@
+{
+  "run_id": "loop_variable__bimode__bps1__lps1__w8__rob192",
+  "suite": "cpu",
+  "status": "ok",
+  "returncode": 0,
+  "elapsed_s": 24.33,
+  "cmd": [
+    "/home/nahtaiv3l/opt/gem5/build/ALL/gem5.opt",
+    "-d",
+    "/home/nahtaiv3l/rpi/acs/ECSE-4320-final-project/data/tmp/cpu/loop_variable__bimode__bps1__lps1__w8__rob192",
+    "/home/nahtaiv3l/rpi/acs/ECSE-4320-final-project/configs/bp_se.py",
+    "--predictor=bimode",
+    "--binary=/home/nahtaiv3l/rpi/acs/ECSE-4320-final-project/benchmarks/loopmix",
+    "--options=variable 10000",
+    "--bp-scale=1",
+    "--loop-scale=1",
+    "--width=8",
+    "--rob=192"
+  ],
+  "spec": {
+    "workload": "loop_variable",
+    "binary": "benchmarks/loopmix",
+    "options": "variable 10000",
+    "predictor": "bimode",
+    "bp_scale": 1.0,
+    "loop_scale": 1.0,
+    "width": 8,
+    "rob": 192,
+    "family": "loopmix"
+  }
+}
