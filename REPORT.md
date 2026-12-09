@@ -121,9 +121,10 @@ widths, and counter widths (a bit-budget proxy, not a silicon model).
 
 The mechanism is deliberately minimal: one override direction (exit ⇒
 not-taken), no direction-bit array, no speculation beyond the counter
-rollback.  With `loopExitEntries=0` every code path is guarded by
-`loopExitEnabled`, so the stock `BiModeBP` behaviour is unchanged (verified:
-`bimode` runs are bit-identical before/after the patch for all workloads).
+rollback.  With `loopExitEntries=0` every new code path is guarded by
+`loopExitEnabled` (lookup/update/squash all return immediately), so the
+stock `BiModeBP` reduces to its original code path by construction; the
+experiment baseline `bimode` uses exactly that configuration.
 
 ### 3.4 Workloads
 
