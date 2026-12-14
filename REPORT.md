@@ -171,11 +171,11 @@ figures in `figures/`.
 ### 4.1 RQ1 — validation on controlled mixes
 
 | branchmix mode | local MPKI | bimode | tournament | tage | accuracy: bimode → tage |
-|---|---|---|---|---|---|
-| random | 19.2 | 19.3 | 19.2 | 19.0 | 84.1% → 84.2% |
-| biased (90%) | 37.9 | 29.8 | 29.8 | 27.6 | 96.0% → 96.2% |
-| pattern | 22.1 | 9.6 | 0.9 | 0.8 | 89.1% → 99.0% |
-| phase | 28.4 | 22.0 | 21.9 | 20.5 | 96.3% → 96.5% |
+|----------------|------------|--------|------------|------|-------------------------|
+| random         | 19.2       | 19.3   | 19.2       | 19.0 | 84.1% → 84.2%           |
+| biased (90%)   | 37.9       | 29.8   | 29.8       | 27.6 | 96.0% → 96.2%           |
+| pattern        | 22.1       | 9.6    | 0.9        | 0.8  | 89.1% → 99.0%           |
+| phase          | 28.4       | 22.0   | 21.9       | 20.5 | 96.3% → 96.5%           |
 
 Textbook behaviour is reproduced: on `random`, *every* predictor sits at the
 information-theoretic floor (~19 MPKI ≈ 50% of ~38 branches/kinst mispredicted
@@ -189,14 +189,14 @@ the simulator and the benchmark design before any modification is judged.
 
 MPKI (log-scale figure `main_mpki.png`), selected values:
 
-| workload | local | bimode | **bimode_loop** | tournament | tage | ltage |
-|---|---|---|---|---|---|---|
-| loop_fixed | 2.86 | 3.04 | **1.19** | 2.85 | 0.89 | 0.89 |
-| loop_deep | 8.86 | 9.34 | **3.09** | 8.84 | 2.49 | 2.29 |
-| loop_variable | 7.17 | 6.89 | **7.54** | 6.63 | 6.23 | 6.23 |
-| coremark | 12.59 | 9.55 | **9.36** | 6.89 | 1.89 | 1.76 |
-| branchmix_pattern | 22.14 | 9.56 | **9.56** | 0.90 | 0.82 | 0.81 |
-| ptrchase | 25.13 | 19.25 | **20.98** | 19.03 | 17.86 | 18.14 |
+| workload          | local | bimode | **bimode_loop** | tournament | tage  | ltage |
+|-------------------|-------|--------|-----------------|------------|-------|-------|
+| loop_fixed        | 2.86  | 3.04   | **1.19**        | 2.85       | 0.89  | 0.89  |
+| loop_deep         | 8.86  | 9.34   | **3.09**        | 8.84       | 2.49  | 2.29  |
+| loop_variable     | 7.17  | 6.89   | **7.54**        | 6.63       | 6.23  | 6.23  |
+| coremark          | 12.59 | 9.55   | **9.36**        | 6.89       | 1.89  | 1.76  |
+| branchmix_pattern | 22.14 | 9.56   | **9.56**        | 0.90       | 0.82  | 0.81  |
+| ptrchase          | 25.13 | 19.25  | **20.98**       | 19.03      | 17.86 | 18.14 |
 
 Ranking on MPKI is stable: TAGE ≈ LTAGE < tournament < BiMode(+Loop) <
 local.  TAGE's advantage is concentrated exactly where expected — loop
@@ -223,17 +223,17 @@ does not close the gap to TAGE on general code.
 
 Loop-exit override statistics for BiMode+Loop (`loopexit_activity.png`):
 
-| workload | overrides | precision | MPKI vs BiMode |
-|---|---|---|---|
-| loop_short | 60,064 | 99.97% | 1.39 vs 1.39 (=) |
-| loop_indep | 5,103 | 98.9% | 1.18 vs 2.99 (−61%) |
-| loop_fixed | 5,106 | 98.8% | 1.19 vs 3.04 (−61%) |
-| loop_deep | 6,708 | 99.0% | 3.09 vs 9.34 (−67%) |
-| coremark | 12,737 | 82.2% | 9.36 vs 9.55 (−2%) |
-| branchmix_biased | 13,320 | 27.4% | 32.2 vs 29.8 (+8%) |
-| branchmix_phase | 14,497 | 27.7% | 24.1 vs 22.0 (+10%) |
-| ptrchase | 10,442 | 28.5% | 21.0 vs 19.3 (+9%) |
-| loop_variable | 3,386 | 23.5% | 7.54 vs 6.89 (+9%) |
+| workload         | overrides | precision | MPKI vs BiMode      |
+|------------------|-----------|-----------|---------------------|
+| loop_short       | 60,064    | 99.97%    | 1.39 vs 1.39 (=)    |
+| loop_indep       | 5,103     | 98.9%     | 1.18 vs 2.99 (−61%) |
+| loop_fixed       | 5,106     | 98.8%     | 1.19 vs 3.04 (−61%) |
+| loop_deep        | 6,708     | 99.0%     | 3.09 vs 9.34 (−67%) |
+| coremark         | 12,737    | 82.2%     | 9.36 vs 9.55 (−2%)  |
+| branchmix_biased | 13,320    | 27.4%     | 32.2 vs 29.8 (+8%)  |
+| branchmix_phase  | 14,497    | 27.7%     | 24.1 vs 22.0 (+10%) |
+| ptrchase         | 10,442    | 28.5%     | 21.0 vs 19.3 (+9%)  |
+| loop_variable    | 3,386     | 23.5%     | 7.54 vs 6.89 (+9%)  |
 
 The precision column is the whole story.  On genuine fixed-trip loops the
 learned period/phase is right >98% of the time and the override removes most

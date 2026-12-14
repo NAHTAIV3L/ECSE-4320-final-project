@@ -51,12 +51,12 @@ Storage proxy: BiMode base ≈ 6.0 KiB (49,165 bits); the loop table adds
 
 ## 4. Workloads
 
-| workload | purpose |
-|---|---|
-| `branchmix {random,biased,pattern,phase}` | controlled branch statistics (RQ1) |
-| `loopmix {fixed,short,variable,deep,indep}` | loop backedge behaviour, incl. data-dependent trip counts (RQ3) |
-| `ptrchase` | memory-latency-bound control case (RQ4) |
-| CoreMark (1 iteration, vendored, checksums verified) | realistic branchy code (RQ2/RQ3) |
+| workload                                             | purpose                                                         |
+|------------------------------------------------------|-----------------------------------------------------------------|
+| `branchmix {random,biased,pattern,phase}`            | controlled branch statistics (RQ1)                              |
+| `loopmix {fixed,short,variable,deep,indep}`          | loop backedge behaviour, incl. data-dependent trip counts (RQ3) |
+| `ptrchase`                                           | memory-latency-bound control case (RQ4)                         |
+| CoreMark (1 iteration, vendored, checksums verified) | realistic branchy code (RQ2/RQ3)                                |
 
 Synthetic benchmarks are compiled with `-fno-if-conversion -fno-if-conversion2
 -fno-tree-loop-if-convert -fno-unroll-loops` so the intended branch structure
